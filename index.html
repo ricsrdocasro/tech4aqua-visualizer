@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <title>Visualizador Tech4Aqua</title>
+    <!-- CSS do Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+        #painel-controle { padding: 15px; background: #2c3e50; color: white; display: flex; gap: 20px; align-items: center; }
+        #map { height: calc(100vh - 60px); width: 100%; }
+        .popup-content { max-height: 200px; overflow-y: auto; font-size: 13px; }
+        .popup-title { font-weight: bold; color: #e74c3c; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+    <div id="painel-controle">
+        <label for="data-filtro"><strong>Selecione a Data:</strong></label>
+        <input type="date" id="data-filtro">
+        <button onclick="atualizarMapa()">Filtrar</button>
+        <label><input type="checkbox" id="toggle-calor" onchange="atualizarMapa()"> Mapa de Calor (Temperatura)</label>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Scripts do Leaflet e do Heatmap -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+    <script>
+        // Inicializar o Mapa centrado em Bragança
+        var map = L.map('map').setView([41.8058, -6.7572], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        var markersLayer = L.layerGroup().addTo(map);
+        var heatLayer = L.heatLayer([], {radius: 25, blur: 15, maxZoom: 10});
+        var todosOsDados = [];
+
+        // Carregar o arquivo JSON gerado pelo Python
+        fetch('dados_mapa.json')
+            .then(response => response.json())
+            .then(data => {
+                todosOsDados = data;
+                alert("Dados carregados! Selecione uma data no topo.");
+            });
+
+        function atualizarMapa() {
+            var dataSelecionada = document.getElementById('data-filtro').value;
+            var mostrarCalor = document.getElementById('toggle-calor').checked;
+            
+            markersLayer.clearLayers();
+            map.removeLayer(heatLayer);
+            var pontosDeCalor = [];
+
+            // Filtrar os dados pela data
+            var dadosFiltrados = todosOsDados.filter(d => d.data === dataSelecionada);
+
+            dadosFiltrados.forEach(ponto => {
+                // Definir cor do ícone: Vermelho se houver incumprimento, Azul se normal
+                var iconeCor = ponto.incumprimento ? 'red' : 'blue';
+                var icon = new L.Icon({
+                    iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${iconeCor}.png`,
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41],
+                    popupAnchor: [1, -34]
+                });
+
+                // Construir a lista de medições para o pop-up
+                var listaMedicoes = "";
+                for (const [param, valor] of Object.entries(ponto.medicoes)) {
+                    listaMedicoes += `<li><b>${param}:</b> ${valor}</li>`;
+                }
+
+                var conteudoPopup = `
+                    <div class="popup-title">${ponto.local}</div>
+                    <div>Data: ${ponto.data}</div>
+                    <hr>
+                    <div class="popup-content"><ul>${listaMedicoes}</ul></div>
+                `;
+
+                L.marker([ponto.lat, ponto.lon], {icon: icon})
+                 .bindPopup(conteudoPopup)
+                 .addTo(markersLayer);
+
+                // Alimentar o mapa de calor com base na temperatura (se ativado)
+                if (mostrarCalor) {
+                    // A intensidade (terceiro valor) é normalizada pela temperatura
+                    pontosDeCalor.push([ponto.lat, ponto.lon, ponto.temperatura / 40.0]); 
+                }
+            });
+
+            if (mostrarCalor && pontosDeCalor.length > 0) {
+                heatLayer.setLatLngs(pontosDeCalor);
+                heatLayer.addTo(map);
+            }
+
+            if(dadosFiltrados.length === 0 && dataSelecionada) {
+                alert("Nenhuma medição encontrada para esta data.");
+            }
+        }
+    </script>
+</body>
+</html>
