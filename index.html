@@ -2,82 +2,322 @@
 <html lang="pt-PT">
 <head>
     <meta charset="UTF-8">
-    <title>Visualizador Tech4Aqua</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador Interativo Tech4Aqua</title>
     <!-- CSS do Leaflet -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
     <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
-        #painel-controle { padding: 15px; background: #2c3e50; color: white; display: flex; gap: 20px; align-items: center; }
-        #map { height: calc(100vh - 60px); width: 100%; }
-        .popup-content { max-height: 200px; overflow-y: auto; font-size: 13px; }
-        .popup-title { font-weight: bold; color: #e74c3c; margin-bottom: 5px; }
+        /* Variáveis de Tema (Modo Claro Padrão) */
+        :root {
+            --bg-color: #f4f7f6;
+            --panel-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #dddddd;
+            --primary-color: #3498db;
+            --hover-color: #2980b9;
+        }
+
+        /* Variáveis do Modo Escuro */
+        [data-theme="dark"] {
+            --bg-color: #1a1a1a;
+            --panel-bg: #2d2d2d;
+            --text-color: #f0f0f0;
+            --border-color: #444444;
+            --primary-color: #3498db;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            display: flex;
+            height: 100vh;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Barra Lateral de Controlo */
+        #sidebar {
+            width: 320px;
+            background-color: var(--panel-bg);
+            padding: 20px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 1000;
+            overflow-y: auto;
+            transition: background-color 0.3s;
+        }
+
+        /* Logotipo e Cabeçalho */
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        #logo-img {
+            max-width: 180px;
+            height: auto;
+        }
+
+        .theme-toggle-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: 0.2s;
+        }
+        
+        .theme-toggle-btn:hover { background-color: var(--border-color); }
+
+        /* Controles de Interface */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        label { font-weight: 600; font-size: 14px; }
+
+        input[type="date"] {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: inherit;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .slider-label {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-top: 5px;
+        }
+
+        /* Toggle Button Customizado para o Heatmap */
+        .switch-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background-color: var(--bg-color);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+        }
+
+        #map { 
+            flex-grow: 1; 
+            height: 100%; 
+        }
+
+        /* Estilização dos Popups do Leaflet para bater com o tema */
+        .leaflet-popup-content-wrapper {
+            background-color: var(--panel-bg);
+            color: var(--text-color);
+        }
+        .leaflet-popup-tip { background-color: var(--panel-bg); }
+        .popup-content { max-height: 250px; overflow-y: auto; font-size: 13px; }
+        .popup-title { font-weight: bold; color: #e74c3c; font-size: 16px; margin-bottom: 8px; border-bottom: 1px solid var(--border-color); padding-bottom: 5px;}
+        .popup-content ul { padding-left: 15px; margin: 0; }
+        .popup-content li { margin-bottom: 4px; }
     </style>
 </head>
 <body>
 
-    <div id="painel-controle">
-        <label for="data-filtro"><strong>Selecione a Data:</strong></label>
-        <input type="date" id="data-filtro">
-        <button onclick="atualizarMapa()">Filtrar</button>
-        <label><input type="checkbox" id="toggle-calor" onchange="atualizarMapa()"> Mapa de Calor (Temperatura)</label>
+    <div id="sidebar">
+        <div class="header-container">
+            <!-- Substitua os ficheiros pelos seus logos -->
+            <img id="logo-img" src="logo-preto.png" alt="Tech4Aqua">
+            <button class="theme-toggle-btn" onclick="toggleTheme()" id="btn-theme">🌙</button>
+        </div>
+
+        <div class="control-group">
+            <label for="data-slider">Navegar na Linha do Tempo:</label>
+            <input type="range" id="data-slider" min="0" max="0" value="0" step="1">
+            <div class="slider-label" id="data-display">A carregar dados...</div>
+        </div>
+
+        <div style="text-align: center; font-size: 12px; color: gray;">OU</div>
+
+        <div class="control-group">
+            <label for="data-filtro">Escolher Data Específica:</label>
+            <input type="date" id="data-filtro">
+        </div>
+
+        <div class="control-group" style="margin-top: 20px;">
+            <label class="switch-container">
+                <input type="checkbox" id="toggle-calor"> 
+                <strong>Ativar Mapa de Calor (Temperatura)</strong>
+            </label>
+        </div>
+        
+        <div style="margin-top: auto; font-size: 11px; text-align: center; color: gray;">
+            Pontos vermelhos indicam anomalias físico-químicas ou contaminação microbiológica.
+        </div>
     </div>
 
     <div id="map"></div>
 
-    <!-- Scripts do Leaflet e do Heatmap -->
+    <!-- Scripts do Leaflet e do Heatmap (CDN mais estável) -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
 
     <script>
-        // Inicializar o Mapa centrado em Bragança
-        var map = L.map('map').setView([41.8058, -6.7572], 11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        // --- 1. CONFIGURAÇÃO DE TEMAS E MAPAS BASE ---
+        const map = L.map('map').setView([41.7397, -7.4713], 10); // Centrado mais a oeste (Chaves/Boticas)
+
+        // Camada Clara (OpenStreetMap Padrão)
+        const lightLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors'
-        }).addTo(map);
+        });
 
-        var markersLayer = L.layerGroup().addTo(map);
-        var heatLayer = L.heatLayer([], {radius: 25, blur: 15, maxZoom: 10});
-        var todosOsDados = [];
+        // Camada Escura (CartoDB Dark Matter)
+        const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors, © CARTO'
+        });
 
-        // Carregar o arquivo JSON gerado pelo Python
+        // Iniciar com tema claro
+        let isDarkMode = false;
+        lightLayer.addTo(map);
+
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            const logo = document.getElementById("logo-img");
+            const btn = document.getElementById("btn-theme");
+
+            if (isDarkMode) {
+                document.body.setAttribute('data-theme', 'dark');
+                map.removeLayer(lightLayer);
+                darkLayer.addTo(map);
+                logo.src = "logo-branco.png"; // Usa o logo branco
+                btn.innerText = "☀️";
+            } else {
+                document.body.removeAttribute('data-theme');
+                map.removeLayer(darkLayer);
+                lightLayer.addTo(map);
+                logo.src = "logo-preto.png"; // Usa o logo preto
+                btn.innerText = "🌙";
+            }
+        }
+
+        // --- 2. CONFIGURAÇÃO DO MAPA DE CALOR ---
+        const markersLayer = L.layerGroup().addTo(map);
+        // Opções ajustadas para tornar o calor mais intenso e visível
+        const heatLayer = L.heatLayer([], {
+            radius: 35, 
+            blur: 25, 
+            maxZoom: 12,
+            gradient: {0.3: 'blue', 0.5: 'lime', 0.7: 'yellow', 1.0: 'red'}
+        });
+
+        let todosOsDados = [];
+        let datasUnicas = [];
+
+        // --- 3. CARREGAMENTO E SINCRONIZAÇÃO DE DADOS ---
         fetch('dados_mapa.json')
             .then(response => response.json())
             .then(data => {
                 todosOsDados = data;
-                alert("Dados carregados! Selecione uma data no topo.");
-            });
+                
+                // Extrai todas as datas, remove duplicatas e ordena cronologicamente
+                datasUnicas = [...new Set(data.map(d => d.data))].sort();
+                
+                if (datasUnicas.length > 0) {
+                    const slider = document.getElementById('data-slider');
+                    slider.max = datasUnicas.length - 1;
+                    slider.value = 0; // Começa na primeira data disponível
+                    
+                    sincronizarFiltros(datasUnicas[0]);
+                } else {
+                    document.getElementById('data-display').innerText = "Sem dados.";
+                }
+            })
+            .catch(err => alert("Erro ao carregar os dados. Verifique o dados_mapa.json"));
 
+        // Elementos da Interface
+        const sliderInput = document.getElementById('data-slider');
+        const dateInput = document.getElementById('data-filtro');
+        const displayLabel = document.getElementById('data-display');
+        const heatToggle = document.getElementById('toggle-calor');
+
+        // Eventos
+        sliderInput.addEventListener('input', (e) => {
+            const dataSelecionada = datasUnicas[e.target.value];
+            sincronizarFiltros(dataSelecionada, 'slider');
+        });
+
+        dateInput.addEventListener('change', (e) => {
+            const dataSelecionada = e.target.value;
+            // Verifica se a data escolhida manualmente existe na base
+            if (datasUnicas.includes(dataSelecionada)) {
+                sincronizarFiltros(dataSelecionada, 'picker');
+            } else {
+                alert("Não há recolhas registadas para este dia na base de dados.");
+                dateInput.value = displayLabel.innerText; // Reverte para a data válida anterior
+            }
+        });
+
+        heatToggle.addEventListener('change', atualizarMapa);
+
+        function sincronizarFiltros(dataIso, origem) {
+            displayLabel.innerText = dataIso;
+            
+            if (origem !== 'picker') dateInput.value = dataIso;
+            if (origem !== 'slider') sliderInput.value = datasUnicas.indexOf(dataIso);
+
+            atualizarMapa();
+        }
+
+        // --- 4. RENDERIZAÇÃO DO MAPA ---
         function atualizarMapa() {
-            var dataSelecionada = document.getElementById('data-filtro').value;
-            var mostrarCalor = document.getElementById('toggle-calor').checked;
+            const dataSelecionada = displayLabel.innerText;
+            const mostrarCalor = heatToggle.checked;
             
             markersLayer.clearLayers();
             map.removeLayer(heatLayer);
-            var pontosDeCalor = [];
+            const pontosDeCalor = [];
 
-            // Filtrar os dados pela data
-            var dadosFiltrados = todosOsDados.filter(d => d.data === dataSelecionada);
+            const dadosFiltrados = todosOsDados.filter(d => d.data === dataSelecionada);
 
             dadosFiltrados.forEach(ponto => {
-                // Definir cor do ícone: Vermelho se houver incumprimento, Azul se normal
-                var iconeCor = ponto.incumprimento ? 'red' : 'blue';
-                var icon = new L.Icon({
+                // Lógica de Ícones
+                const iconeCor = ponto.incumprimento ? 'red' : 'blue';
+                const icon = new L.Icon({
                     iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${iconeCor}.png`,
                     iconSize: [25, 41],
                     iconAnchor: [12, 41],
                     popupAnchor: [1, -34]
                 });
 
-                // Construir a lista de medições para o pop-up
-                var listaMedicoes = "";
+                // Construção do Pop-up (agora estilizado dinamicamente pelo CSS)
+                let listaMedicoes = "";
                 for (const [param, valor] of Object.entries(ponto.medicoes)) {
-                    listaMedicoes += `<li><b>${param}:</b> ${valor}</li>`;
+                    // Realça a vermelho parâmetros críticos diretamente no texto
+                    const alertTag = (ponto.incumprimento && (param.includes('coli') || param.includes('Cloro') || param.includes('Desinfetante'))) 
+                        ? 'style="color: red;"' : '';
+                    listaMedicoes += `<li ${alertTag}><b>${param}:</b> ${valor}</li>`;
                 }
 
-                var conteudoPopup = `
+                const conteudoPopup = `
                     <div class="popup-title">${ponto.local}</div>
-                    <div>Data: ${ponto.data}</div>
-                    <hr>
+                    <div><b>Data:</b> ${ponto.data}</div>
                     <div class="popup-content"><ul>${listaMedicoes}</ul></div>
                 `;
 
@@ -85,20 +325,17 @@
                  .bindPopup(conteudoPopup)
                  .addTo(markersLayer);
 
-                // Alimentar o mapa de calor com base na temperatura (se ativado)
+                // Lógica do Mapa de Calor
                 if (mostrarCalor) {
-                    // A intensidade (terceiro valor) é normalizada pela temperatura
-                    pontosDeCalor.push([ponto.lat, ponto.lon, ponto.temperatura / 40.0]); 
+                    // Normalização otimizada para evidenciar temperaturas ibéricas normais
+                    const intensidade = Math.min(ponto.temperatura / 35.0, 1.0);
+                    pontosDeCalor.push([ponto.lat, ponto.lon, intensidade]); 
                 }
             });
 
             if (mostrarCalor && pontosDeCalor.length > 0) {
                 heatLayer.setLatLngs(pontosDeCalor);
                 heatLayer.addTo(map);
-            }
-
-            if(dadosFiltrados.length === 0 && dataSelecionada) {
-                alert("Nenhuma medição encontrada para esta data.");
             }
         }
     </script>
